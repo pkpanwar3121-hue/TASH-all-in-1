@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Taash Adda</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0e4a32">
@@ -17,7 +17,9 @@ body[data-th=blue]{--pn:20,60,100;--t1:#a9d4f5;--t2:#5a9fd6;--t3:#3573b0}
 body[data-th=red]{--pn:110,32,32;--t1:#f0b0b0;--t2:#d06a6a;--t3:#a64343}
 body[data-th=dark]{--pn:28,38,33;--t1:#6f8178;--t2:#3d4d45;--t3:#212c26}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#3f9d66;font-family:system-ui,Arial,sans-serif;color:#f4efe0}
+input,textarea{-webkit-user-select:text;user-select:text}
+img{-webkit-user-drag:none;user-drag:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#3f9d66;font-family:system-ui,Arial,sans-serif;color:#f4efe0}
 #stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0}
 #bg{position:fixed;inset:0;background:radial-gradient(#ffffff2a 1px,transparent 1px) 0 0/18px 18px,radial-gradient(ellipse at 50% 40%,var(--t1) 0,var(--t2) 55%,var(--t3) 100%);box-shadow:inset 0 0 0 8px #c9a36a,inset 0 0 90px #0a4a2a66}
 #app{position:relative;width:960px;height:540px}
@@ -501,6 +503,17 @@ function kotValid(hand,trick){
   const same=hand.filter(c=>c.s===trick[0].c.s);
   return same.length?same:hand;            // rang ho to wahi, warna koi bhi patta
 }
+/* Kot Piece chaal ka niyam (sab khiladi par: insaan, bot, online):
+   1) chale hue rang ka patta ho to wahi chalo.
+   2) VIRODHI ka patta abhi sabse bada ho to use DABANA zaroori: rang ka bada patta ho to wahi chalna padega; rang ka bada patta na ho to us rang ka koi bhi chhota;
+      rang bilkul na ho to kat (trump) chalna zaroori (pehle kat chala ho to usse bada kat); kat/bada patta na ho to koi bhi patta.
+   3) SAATHI (apni team) ka patta abhi sabse bada ho to dabana zaroori nahi: rang ho to koi bhi chhota patta, rang na ho to koi bhi patta. */
+function kotValidT(hand,trick,tr,p){
+  if(!trick.length)return hand;
+  if(tr==null)return kotValid(hand,trick);
+  const wp=kotWinner(trick,tr);
+  return wp%2===p%2?kotValid(hand,trick):rangValid(hand,trick,tr);
+}
 /* Rang Bol ka niyam (sab khiladi par: insaan, bot, online): 1) chale hue rang ka patta ho to wahi chalo, aur jeet sakte ho to BADA patta chalna zaroori
    2) us rang ka patta na ho to kat (trump) chalna zaroori (kat pehle chal chuka ho to usse bada kat; bada kat na ho to koi bhi patta)  3) kat bhi na ho to apni marzi ka patta */
 function rangValid(hand,trick,tr){
@@ -541,7 +554,7 @@ const KotPiece={
     if(st.phase==='call')return [0,1,2,3].map(s=>({t:'call',s})).concat([{t:'pass'}]);
     if(st.phase==='change')return [{t:'keep'},{t:'change'}];
     if(st.phase==='newtrump')return [0,1,2,3].filter(x=>x!==st.trump).map(s=>({t:'trump',s})).concat([{t:'keepT'}]);
-    if(st.phase==='play')return kotValid(st.hands[p],st.trick).map(c=>({t:'play',c}));
+    if(st.phase==='play')return kotValidT(st.hands[p],st.trick,st.trump,p).map(c=>({t:'play',c}));
     return [];
   },
   applyMove(st,p,m){
@@ -1731,7 +1744,7 @@ const KOT_HOW=[
 ['📢 रंग बोलना: बाँटने वाले के अगले खिलाड़ी को सबसे पहले 5 पत्ते मिलते हैं। उन्हें देखकर वह रंग (हुकुम, पान, चिड़ी या ईंट) बोलता है। वही रंग "कट" (तुरुप) है।','📢 Naming trump: the player after the dealer sees the first 5 cards and names a suit. That suit is the trump ("kat").'],
 ['🔢 रंग न बोलें तो: अगर वह 5 पत्तों में रंग नहीं बोलता, तो उसका 13वाँ (आख़िरी) पत्ता जिस रंग का हो, वही रंग माना जाएगा।','🔢 If he does not name one: the suit of his 13th (last) card becomes the trump.'],
 ['🔄 रंग बदलना: जिस टीम ने रंग नहीं बोला, उसका खिलाड़ी रंग बदलना चाहे तो पहले अपने सारे 13 पत्ते उठाता है और उन्हें देखने के बाद ही नया रंग चुन सकता है। वह साथी से कुछ नहीं पूछ सकता। ध्यान रहे: रंग बदलने के बाद अगर विरोधी टीम एक भी बार सर उठा ले, तो राउंड वहीं खत्म, विरोधी जीतेंगे और रंग बदलने वाली टीम पर कोट लगेगा।','🔄 Changing trump: a player of the team that did not name the trump may first pick up all 13 cards and, only after seeing them, choose a new suit. He cannot ask his partner. Warning: once the trump is changed, if the opponents collect even once, the round ends there, they win and the changing team gets Kot.'],
-['▶️ चाल के नियम: जो रंग चला गया वही चलिए। वह रंग न हो तो कोई भी पत्ता चल सकता है; कट लगाना ज़रूरी नहीं। बड़ा पत्ता लगाकर दबाना भी ज़रूरी नहीं।','▶️ Play rules: follow the suit led. If you do not have it, play any card; trumping is not compulsory. You also do not have to beat the card on the table.'],
+['▶️ चाल के नियम: जो रंग चला गया वही चलिए। अगर अभी विरोधी टीम का पत्ता सबसे बड़ा है तो उसे दबाना ज़रूरी है — उसी रंग का बड़ा पत्ता हो तो वही चलना पड़ेगा; बड़ा पत्ता न हो तो उसी रंग का कोई भी छोटा पत्ता। वह रंग बिल्कुल न हो तो कट (तुरुप) लगाना ज़रूरी है (पहले कट चला हो तो उससे बड़ा कट); कट भी न हो या बड़ा कट न हो तो कोई भी पत्ता। अगर आपके साथी (अपनी टीम) का पत्ता अभी सबसे बड़ा है तो दबाना ज़रूरी नहीं: रंग हो तो कोई भी छोटा पत्ता, रंग न हो तो कोई भी पत्ता।','▶️ Play rules: follow the suit led. If the opponents currently hold the highest card you MUST beat it — with a higher card of the led suit if you have one (otherwise any card of that suit). If you have none of the led suit you must trump (over-trump if a trump is already there); if you cannot trump or cannot beat it, play any card. If your partner (your own team) is currently winning the trick you do not have to beat anything: any smaller card of the led suit, or any card if you are void.'],
 ['🏅 सर कौन जीतता है: कट वाला पत्ता बाकी रंगों से जीतता है। एक ही रंग में बड़ा पत्ता जीतता है। सर जीतने वाला अगली चाल चलता है।','🏅 Who wins a trick: a trump beats other suits. In the same suit the higher card wins. The winner leads next.'],
 ['📦 डबल सर: जीती हुई सर तुरंत नहीं मिलती, वह बीच में जमा रहती है। जब कोई एक ही खिलाड़ी लगातार 2 सर जीत ले, तब वह जमा हुई सारी सर अपनी टीम के लिए उठा लेता है। बीच में कोई और जीत जाए तो गिनती दोबारा उसी से शुरू होती है और सर जमा होती रहती हैं।','📦 Double trick: a won trick is not banked at once; it stays in a pile. When the same player wins 2 tricks in a row, he collects the whole pile for his team. If someone else wins in between, the count starts again from him and the pile keeps growing.'],
 ['🔚 आख़िर में: 13 सर के बाद जमा सरों में जो बची हों, वे आख़िरी सर जीतने वाली टीम को मिलती हैं।','🔚 At the end: any tricks left in the pile after the 13th go to the team that won the last trick.'],
@@ -1760,7 +1773,7 @@ function kotStart(m){
 function kotRender(){
   const keep=document.getElementById('kov');
   const g=KG,mine=KotPiece.hand(g,0),tr=KU.show?KU.show.cards:g.trick,L=li();
-  const my=g.phase==='play'&&g.turn===0&&!KU.busy,ok=my?kotValid(g.hands[0],g.trick):[],isOk=c=>ok.some(x=>x.s===c.s&&x.r===c.r);
+  const my=g.phase==='play'&&g.turn===0&&!KU.busy,ok=my?kotValidT(g.hands[0],g.trick,g.trump,0):[],isOk=c=>ok.some(x=>x.s===c.s&&x.r===c.r);
   const TP=[[431,262],[540,232],[431,200],[322,232]],CP=[[14,338],[828,200],[420,92],[14,234]];
   const nm=pn(g.turn),who=g.turn===0;
   let msg='',pan='';
@@ -2002,7 +2015,7 @@ function kCoach(g){   // practice: kya chalna hai aur kyon (bot wali soch se)
     else if(pw)b=T2('आपका साथी जीत रहा है। उसे मत दबाइए — छोटा पत्ता चलिए, ताकि वह लगातार 2 सर जीतकर जमा सर उठा सके।','Your partner is winning. Do not beat him — play low so he can win two in a row and collect the pile.');
     else if(win)b=T2('यह पत्ता अभी सर जीत सकता है। अगली सर भी आप ही जीतें तो जमा सारी सर उठा लेंगे।','This card can win the trick. Win the next one too and you take the whole pile.');
     else b=T2('यह सर जीतना मुश्किल है — सबसे छोटा पत्ता चलिए और कट/बड़े पत्ते बचाइए।','Hard to win this trick — play your lowest card and save trumps and big cards.');
-    c=(!lead&&!hand.some(x=>x.s===g.trick[0].c.s))?T2('इस रंग का पत्ता नहीं है, इसलिए कोई भी पत्ता चल सकता है; कट लगाना ज़रूरी नहीं।','You have no card of this suit, so any card is allowed; trumping is not compulsory.'):T2(`📦 ${g.pile} सर जमा हैं। सर तभी उठती है जब एक ही खिलाड़ी लगातार 2 सर जीते।`,`📦 ${g.pile} tricks in the pile. They are collected only when one player wins 2 in a row.`);
+    c=(!lead&&!hand.some(x=>x.s===g.trick[0].c.s))?(kotWinner(g.trick,g.trump)%2===0?T2('इस रंग का पत्ता नहीं है और आपके साथी का पत्ता अभी सबसे बड़ा है, इसलिए कोई भी पत्ता चल सकते हैं।','You have no card of this suit and your partner is winning, so any card is allowed.'):(mv.length<hand.length?T2('इस रंग का पत्ता नहीं है और विरोधी का पत्ता सबसे बड़ा है, इसलिए कट (तुरुप) लगाना ज़रूरी है।','You have no card of this suit and the opponents are winning, so you must trump.'):T2('इस रंग का पत्ता नहीं है और दबाने लायक कट भी नहीं है, इसलिए कोई भी पत्ता चल सकते हैं।','You have no card of this suit and no trump that beats them, so any card is allowed.'))):T2(`📦 ${g.pile} सर जमा हैं। सर तभी उठती है जब एक ही खिलाड़ी लगातार 2 सर जीते।`,`📦 ${g.pile} tricks in the pile. They are collected only when one player wins 2 in a row.`);
   }
   return {m,a,b,c,t:a};
 }
@@ -2761,6 +2774,7 @@ const homeBase3=home;
 home=function(){if(PG.set.game==='seep')seepDash();else homeBase3()};
 /* ============ BHABHI (Thulla) engine: 3 se 8 khiladi ============ */
 const BhEng=(()=>{
+  const PULL_RULE=true;   // aakhri 2 khiladi: 1 patta wala sar jeete aur doosre ke paas patte bachen to wo bahar nahi jata, doosre se ek patta kheenchta hai (band karna ho to false)
   const nxt=(g,p)=>{for(let k=1;k<=g.n;k++){const q=(p+k)%g.n;if(!g.isOut[q])return q}return -1};
   const active=g=>g.isOut.map((o,i)=>o?-1:i).filter(i=>i>=0);
   function startTrick(g,leader,keepRef){
@@ -2804,7 +2818,13 @@ const BhEng=(()=>{
     else{g.pile+=cards.length;g.ev={type:'discard',p:w,cards,trick:t.map(x=>({p:x.p,c:x.c}))}}
     g.first=false;const parts=g.parts.slice();
     const act=active(g);
-    if(kind==='discard'&&g.opts.so&&act.length===2&&!g.hands[w].length){
+    let pulled=false;
+    if(PULL_RULE&&kind==='discard'&&act.length===2&&t.length===2&&w===g.leader&&!g.hands[w].length){
+      const y=act.find(q=>q!==w);
+      if(g.hands[y].length>=1){   // doosre ke paas (is chaal ke baad bhi) patte bache hain: ek patta kheencho
+        const c=g.hands[y].splice(rand(g.hands[y].length),1)[0];g.hands[w].push(c);
+        g.voids[w]=g.voids[w].filter(sv=>sv!==c.s);g.ev.pull={from:y};pulled=true}}
+    if(!pulled&&kind==='discard'&&g.opts.so&&act.length===2&&!g.hands[w].length){
       const y=act.find(q=>q!==w);if(g.hands[y].length){shootOut(g,w,y);g.ev.shoot=true;return}}
     markOuts(g,parts);checkEnd(g,w)}
   function applyMove(g0,p,m){
@@ -2879,6 +2899,7 @@ const BH_HOW=[
 ['🔢 पत्तों की ताकत: A > K > Q > J > 10 > … > 2। कोई रंग किसी रंग से बड़ा नहीं; सिर्फ़ चाल के रंग (शुरुआती रंग) के पत्ते गिने जाते हैं।','🔢 Card strength: A > K > Q > J > 10 > … > 2. No suit beats another; only cards of the led suit count.'],
 ['▶ शुरुआत: जिसके पास ♠A है वह पहली चाल में ♠A चलता है। फिर खेल घड़ी की दिशा में चलता है। जिसके पास चाल के रंग का पत्ता है उसे वही रंग चलना ज़रूरी है (बड़ा या छोटा, अपनी मर्ज़ी से)।','▶ Start: whoever holds ♠A leads it. Play goes clockwise. If you hold the led suit you must follow it (high or low, your choice).'],
 ['🔥 थुल्ला: जिसके पास चाल का रंग नहीं है वह कोई भी दूसरा पत्ता चल सकता है — चाल तुरंत रुक जाती है और उस चाल में चाल के रंग का सबसे बड़ा पत्ता चलने वाला खिलाड़ी बीच के सारे पत्ते उठा लेता है और अगली चाल वही शुरू करता है।','🔥 Thulla: a player without the led suit may throw any card — the trick stops at once and the player who played the highest card of the led suit must pick up every card in the middle and leads next.'],
+['🤏 आख़िरी दो खिलाड़ी (खींचने का नियम): अगर एक खिलाड़ी के पास सिर्फ़ 1 पत्ता है और दूसरे के पास 2 या ज़्यादा, और वह अपना आख़िरी पत्ता चलकर चाल जीत ले (दूसरे ने छोटा पत्ता चला), तो वह बाहर नहीं होता — उसे दूसरे खिलाड़ी से एक पत्ता खींचना पड़ता है और वही अगली चाल चलता है।','🤏 Last two players (pull rule): if one player holds only 1 card and the other holds 2 or more, and the one-card player leads his last card and wins the trick (the other played a smaller card), he does not go out — he must pull one card from the other player and leads the next trick.'],
 ['✅ सब ने रंग चलाया तो सारे पत्ते डिस्कार्ड हो जाते हैं और सबसे बड़ा पत्ता चलने वाला अगली चाल शुरू करता है। जिसके सारे पत्ते खत्म हो जाएँ वह सुरक्षित बाहर हो जाता है; अगर चाल शुरू करने वाला बाहर हो गया तो अगला सक्रिय खिलाड़ी शुरू करता है।','✅ If everybody follows suit all the cards are discarded and the highest card leads next. A player with no cards left is safe and out; if the leader is out the next active player leads.'],
 ['⚙ चालू/बंद होने वाले नियम (सेटिंग में): 1) पहला राउंड कभी नहीं रुकेगा — पहले राउंड में रंग न होने पर भी चाल नहीं रुकती, सब एक-एक पत्ता चलते हैं और सबसे बड़ा ♠ अगली चाल शुरू करता है। 2) पत्ते माँगना — चाल शुरू करने वाला किसी एक खिलाड़ी से उसके सारे पत्ते माँग सकता है; वह दे दे तो वह सुरक्षित बाहर, मना करे तो उसे इस चाल में दोबारा नहीं पूछ सकते। 3) शूट-आउट — सिर्फ़ दो खिलाड़ी बचें और चाल जीतने वाले के पत्ते खत्म हों, तो वह दूसरे के हाथ से बिना देखे एक पत्ता निकालता है; दूसरा उसी रंग का छोटा पत्ता चल सके तो दोनों डिस्कार्ड और फिर दोबारा; न चल सके तो वह हार जाता है। सब पत्ते खत्म हों तो बराबरी।','⚙ Optional rules (in settings): 1) First round never stops — in the first round a card of another suit does not stop the trick; everyone plays one card and the highest ♠ leads. 2) Ask for cards — the leader may ask one player for all his cards; if he gives them he is safe and out, if he refuses he cannot be asked again this trick. 3) Shoot-out — with two players left, if the trick winner has no cards he blindly takes a card from the other; if the other can play a lower card of that suit both are discarded and it repeats; if not he loses. If all cards go it is a draw.'],
 ['⏱ अपनी चाल के लिए 15 सेकंड मिलते हैं (अभ्यास में नहीं)। 🪙 जेम्स नकली हैं, असली कीमत नहीं।','⏱ You get 15 seconds per move (not in Practice). 🪙 Gems are virtual and have no real value.']];
@@ -2926,6 +2947,7 @@ function bhEvText(g){
   const e=g.ev;if(!e)return '';const who=pn(e.p);
   if(e.type==='play')return e.off?`🔥 ${who}: ${bhCs(e.c)} — ${T2('रंग नहीं था, थुल्ला!','no suit — Thulla!')}`:`${who}: ${bhCs(e.c)}`;
   if(e.type==='pick')return `📥 ${who} ${T2('ने सारे '+e.cards.length+' पत्ते उठाए','picked up all '+e.cards.length+' cards')}`;
+  if(e.type==='discard'&&e.pull)return `✅ ${T2('सारे पत्ते डिस्कार्ड','All cards discarded')} · 🤏 ${who} ${T2('ने '+pn(e.pull.from)+' से 1 पत्ता खींचा','pulled 1 card from '+pn(e.pull.from))}`;
   if(e.type==='discard')return `✅ ${T2('सारे पत्ते डिस्कार्ड','All cards discarded')} · ${who} ${T2('अगली चाल शुरू करेगा','leads next')}`;
   if(e.type==='ask')return `🙏 ${who} ${T2('ने '+pn(e.to)+' से सारे पत्ते माँगे','asked '+pn(e.to)+' for all cards')}`;
   if(e.type==='give')return `🤝 ${who} ${T2('ने सारे पत्ते दे दिए — सुरक्षित बाहर!','gave all cards — safe and out!')}`;
@@ -3075,7 +3097,7 @@ const bhOnCreate=()=>onConnect(()=>onSend({t:'create',...bhOnOpts()}));
 function bhRot(m){
   const g=m.G,n=g.n,s=m.seat,R=a=>a.map((_,i)=>a[(i+s)%n]),L=p=>p==null?p:(p-s+n)%n,LA=a=>a.map(L);
   const ev=g.ev?{...g.ev}:g.ev;
-  if(ev){['p','by','to'].forEach(k=>{if(ev[k]!=null)ev[k]=L(ev[k])});if(ev.trick)ev.trick=ev.trick.map(x=>({p:L(x.p),c:x.c}))}
+  if(ev){['p','by','to'].forEach(k=>{if(ev[k]!=null)ev[k]=L(ev[k])});if(ev.trick)ev.trick=ev.trick.map(x=>({p:L(x.p),c:x.c}));if(ev.pull)ev.pull={from:L(ev.pull.from)}}
   return {...g,hands:R(g.hands),isOut:R(g.isOut),voids:R(g.voids),order:LA(g.order),leader:L(g.leader),turn:L(g.turn),
     trick:g.trick.map(x=>({p:L(x.p),c:x.c})),parts:LA(g.parts),refused:LA(g.refused),ask:g.ask?{from:L(g.ask.from),to:L(g.ask.to)}:g.ask,
     bhabhi:L(g.bhabhi),shoot:g.shoot?{...g.shoot,w:L(g.shoot.w),y:L(g.shoot.y),loser:L(g.shoot.loser)}:g.shoot,ev}
@@ -3634,6 +3656,19 @@ html.lite #splash .sl,html.lite #splash .se svg{filter:none}
 })();
 document.head.insertAdjacentHTML('beforeend',`<style>b.gola,.gola{display:inline-block!important;width:38px!important;height:38px!important;min-width:0!important;line-height:32px!important;border:3px solid #ff7b7b;border-radius:50%;color:#ff9a9a;text-align:center;font-size:17px;font-weight:800;box-sizing:border-box;padding:0!important;margin:0 auto}</style>`);
 if(PG.cur&&me()&&!PG.set.game&&!document.querySelector('#sov'))home();   // app khulte hi pehle ban chuki game-chunne wali screen ko Seep ke saath dobara banao
+</script>
+<script>
+/* app jaisa behavior: browser wale menu, zoom, refresh band */
+(()=>{
+  const stop=e=>e.preventDefault();
+  document.addEventListener('contextmenu',e=>{if(!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||''))e.preventDefault()});
+  document.addEventListener('gesturestart',stop);document.addEventListener('gesturechange',stop);
+  document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+  document.addEventListener('dragstart',e=>{if(e.target&&e.target.tagName==='IMG')e.preventDefault()});
+  // Play Store/installed app me pehle tap par poori screen (status/navigation bar chhupe) + landscape
+  const app=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;
+  if(app){const once=()=>{removeEventListener('pointerup',once,true);try{if(typeof goFull==='function'&&!document.fullscreenElement)goFull()}catch(e){}};addEventListener('pointerup',once,true)}
+})();
 </script>
 </body>
 </html>
